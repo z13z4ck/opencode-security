@@ -1,7 +1,7 @@
 {
   "name": "opencode-security",
-  "version": "0.1.0",
-  "description": "Security workbench plugin for OpenCode: configurable model advisor, full offensive and defensive security agents, static scanner, guardrails, skills and commands.",
+  "version": "0.2.0",
+  "description": "Security workbench for OpenCode: security agents, REA reverse engineering, configurable advisor, scanner, guardrails, skills and commands.",
   "type": "module",
   "license": "MIT",
   "author": "Aziz",
@@ -21,7 +21,10 @@
     "pentest",
     "threat-modeling",
     "sast",
-    "advisor"
+    "advisor",
+    "reverse-engineering",
+    "rea",
+    "mcp"
   ],
   "exports": {
     ".": {

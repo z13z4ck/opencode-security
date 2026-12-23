@@ -45,6 +45,7 @@ test("normalizeConfig handles defaults and custom routing", () => {
   assert.equal(defaults.advisor.mode, "advisory")
   assert.equal(defaults.advisor.role, "read-only")
   assert.equal(defaults.guard.mode, "ask")
+  assert.deepEqual(defaults.rea, { enabled: true, version: "7.2.0" })
   assert.deepEqual(resolveAdvisorChain(defaults.advisor, "review"), [])
 
   const custom = normalizeConfig({
@@ -80,7 +81,8 @@ test("normalizeConfig handles defaults and custom routing", () => {
     "anthropic/claude-sonnet-5-5",
   ])
 
-  const off = normalizeConfig({ advisor: { enabled: false }, guard: { enabled: false } })
+  const off = normalizeConfig({ advisor: { enabled: false }, guard: { enabled: false }, rea: { version: "latest" } })
   assert.equal(off.advisor.enabled, false)
   assert.equal(off.guard.mode, "off")
+  assert.equal(off.rea.version, "7.2.0")
 })

@@ -82,7 +82,7 @@ export function advisorAgentModel(config: Config): ParsedModel | undefined {
   )
 }
 
-/** Model configured for another agent (security, reviewer, pentester, fixer, threat_modeler). */
+/** Model configured for another agent (security, reviewer, pentester, fixer, threat_modeler, reverse_engineer). */
 export function agentModel(config: Config, key: string): ParsedModel | undefined {
   return parseModel(config.models[key])
 }

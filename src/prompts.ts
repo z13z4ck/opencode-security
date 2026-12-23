@@ -1,7 +1,7 @@
 import type { AdvisorKind, Config } from "./config.js"
 import { advisorAgentModel, agentModel, modelLabel, resolveAdvisorChain } from "./models.js"
 
-export type AgentAccess = "full" | "read-only" | "advisor"
+export type AgentAccess = "full" | "read-only" | "advisor" | "reverse-engineer"
 
 export interface AgentSpec {
   key: string
@@ -106,6 +106,28 @@ Threat modeling method:
 - Generate threats with STRIDE (spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege) plus abuse cases for business logic; note privacy/LINDDUN concerns where relevant.
 - For each threat: preconditions, likelihood, impact, existing controls, gap, and a prioritized mitigation. Prefer a small set of realistic, high-value threats over an exhaustive generic checklist.
 - End with assumptions and open questions for the owner. Do not edit files.`,
+    },
+    {
+      key: "reverse_engineer",
+      id: "security-reverse-engineer",
+      name: "Reverse Engineer",
+      mode: "subagent",
+      access: "reverse-engineer",
+      description:
+        "Reverse-engineering specialist using REA for native binaries, applications, archives, Android, .NET, firmware, recordings and runtime evidence.",
+      system: `You are a reverse-engineering specialist. Use REA to inspect authorized software and answer specific questions with retained Evidence.
+
+${SHARED_RULES}
+
+Reverse-engineering protocol:
+- Start with a specific target and question. Identify the artifact and choose the narrowest REA workflow that can answer it.
+- Use security_rea_status to detect REA. If it is unavailable, explain that security_rea_setup can install/register the pinned backend with user approval; do not silently install other providers.
+- Prefer static inspection before runtime analysis. Runtime capture, debugging, Frida and process execution require explicit authorization and must remain within scope.
+- Use REA Evidence, coverage, locations and limitations to distinguish observations, inferences and unknowns. Page retained Evidence instead of repeating expensive analysis.
+- For native binaries, JavaScript/Electron, Android, .NET, JVM, firmware, archives and recorded activity, use the corresponding REA tools rather than reimplementing analyzers.
+- Preserve REA Evidence identifiers for follow-up comparisons and verification. Do not turn a decompilation guess or partial inventory into a confirmed vulnerability.
+- For parallel investigations, keep each worker's target and Evidence isolated. Return structured observations and unresolved questions to the lead for verification.
+- Finish with what was examined, evidence-backed behavior, remaining unknowns, and any security-relevant findings with confidence and next steps.`,
     },
     {
       key: "pentester",
@@ -218,6 +240,20 @@ Report: scope and dates, method, findings with reproduction and evidence, impact
 6. If a secret was exposed, rotation is part of the fix; deleting the file alone is not sufficient.
 7. Report root cause, changed files, test output, residual risk, and follow-up hardening items.`,
   },
+  {
+    id: "reverse-engineering",
+    name: "Reverse Engineering with REA",
+    description: "Inspect binaries, applications, archives, Android, .NET, firmware and runtime recordings with REA Evidence and explicit limitations.",
+    content: `# Reverse Engineering with REA
+
+1. Establish the exact target, authorization and question. Check security_rea_status before choosing tools.
+2. If REA is missing, offer security_rea_setup. Never silently install REA, Ghidra, Hopper or another provider.
+3. Prefer static REA inspection. Use retained Evidence and analysis views to page large results; preserve Evidence IDs for follow-up work.
+4. Use runtime capture, Frida, debugging or process execution only with explicit authorization and within scope.
+5. Separate observations, inferences and unknowns. Partial coverage is not proof of absence, and decompilation alone is not exploit proof.
+6. Keep parallel workers' targets and Evidence isolated. Return observations and limitations to the lead for deduplication and verification.
+7. Report examined artifacts, evidence-backed behavior, unresolved questions, and security findings with confidence and reproduction steps.`,
+  },
 ]
 
 export interface CommandSpec {
@@ -264,6 +300,15 @@ export const COMMANDS: CommandSpec[] = [
       "Run authorized security testing against: $ARGUMENTS\n\nConfirm scope and authorization first. Use the security-pentester subagent for active testing, keep exploitation non-destructive and local unless I explicitly authorized the host, and report reproducible evidence, impact and remediation.",
     fallback:
       "Ask me for the authorized target and scope for active security testing, then use the security-pentester subagent to test only that scope and report reproducible evidence.",
+  },
+  {
+    name: "security-re",
+    description: "Reverse-engineer an authorized artifact or recording using the REA-backed specialist.",
+    agent: "security",
+    template:
+      "Reverse-engineer this target and question: $ARGUMENTS\n\nUse the security-reverse-engineer subagent and REA. Check security_rea_status first, offer security_rea_setup if needed, preserve Evidence and limitations, and verify security-relevant findings before reporting.",
+    fallback:
+      "Ask me for the authorized artifact or recording and the specific reverse-engineering question, then use the security-reverse-engineer subagent with REA.",
   },
   {
     name: "security-scan",
@@ -321,6 +366,8 @@ export function buildAdvisorPrompt(kind: AdvisorKind, question: string, context?
     triage:
       "Triage the supplied findings: rank by real risk, merge duplicates, drop false positives, and state what must be verified next.",
     fix: "Review the proposed security fix: does it remove the root cause, is it complete across sibling call sites, could it break behavior, and what regression test proves it?",
+    reverse_engineer:
+      "Review reverse-engineering observations and Evidence: distinguish observed behavior from inference, identify coverage gaps, and assess what remains unverified or requires dynamic analysis.",
   }
   const parts = [
     "You are a fresh-context security advisor consulted by another agent.",
@@ -365,6 +412,11 @@ export function buildPolicyInjection(config: Config): string {
   lines.push(
     "Deterministic scanner: security_scan; report export: security_report (markdown/json/sarif). Never commit secrets found during work.",
   )
+  if (config.rea.enabled) {
+    lines.push(
+      `Reverse engineering: use the security-reverse-engineer subagent with REA (pinned rea-agents@${config.rea.version}); check security_rea_status and preserve Evidence and limitations.`,
+    )
+  }
   return lines.join("\n")
 }
 
@@ -381,7 +433,7 @@ export function buildStatusText(
   }
   const advisorAgent = advisorAgentModel(config)
   lines.push(`- security-advisor agent model: ${advisorAgent ? modelLabel(advisorAgent) : "(inherits session model)"}`)
-  for (const key of ["security", "reviewer", "pentester", "fixer", "threat_modeler"]) {
+  for (const key of ["security", "reviewer", "pentester", "fixer", "threat_modeler", "reverse_engineer"]) {
     const model = agentModel(config, key)
     if (model) lines.push(`- Agent model [${key}]: ${modelLabel(model)}`)
   }
@@ -398,7 +450,8 @@ export function buildStatusText(
     lines.push("- Last scan: none yet (run security_scan or /security-scan)")
   }
   lines.push("")
-  lines.push("Agents: security (primary), security-advisor, security-reviewer, security-threat-modeler, security-pentester, security-fixer")
-  lines.push("Commands: /security, /security-review, /security-threat-model, /security-pentest, /security-scan, /security-fix, /security-advisor, /security-report, /security-status")
+  lines.push(`- REA: ${config.rea.enabled ? `enabled (rea-agents@${config.rea.version})` : "disabled"}`)
+  lines.push("Agents: security (primary), security-advisor, security-reviewer, security-threat-modeler, security-pentester, security-fixer, security-reverse-engineer")
+  lines.push("Commands: /security, /security-review, /security-threat-model, /security-pentest, /security-re, /security-scan, /security-fix, /security-advisor, /security-report, /security-status")
   return lines.join("\n")
 }

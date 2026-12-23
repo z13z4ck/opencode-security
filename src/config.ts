@@ -42,16 +42,22 @@ export interface PolicyConfig {
   inject: boolean
 }
 
+export interface ReaConfig {
+  enabled: boolean
+  version: string
+}
+
 export interface Config {
   advisor: AdvisorConfig
   guard: GuardConfig
   scanner: ScannerConfig
   policy: PolicyConfig
-  /** Per-agent model overrides (advisor, security, reviewer, pentester, fixer, threat_modeler). */
+  rea: ReaConfig
+  /** Per-agent model overrides (advisor, security, reviewer, pentester, fixer, threat_modeler, reverse_engineer). */
   models: Record<string, ModelSpec>
 }
 
-export const ADVISOR_KINDS = ["general", "review", "threat_model", "exploit", "triage", "fix"] as const
+export const ADVISOR_KINDS = ["general", "review", "threat_model", "exploit", "triage", "fix", "reverse_engineer"] as const
 export type AdvisorKind = (typeof ADVISOR_KINDS)[number]
 
 const DEFAULT_SKIP_DIRS = [
@@ -126,6 +132,7 @@ export function normalizeConfig(raw: unknown): Config {
   const advisorRaw = isRecord(root.advisor) ? root.advisor : {}
   const guardRaw = isRecord(root.guard) ? root.guard : {}
   const scannerRaw = isRecord(root.scanner) ? root.scanner : {}
+  const reaRaw = isRecord(root.rea) ? root.rea : {}
   const policyRaw = isRecord(root.policy) ? root.policy : {}
 
   const enabled = bool(advisorRaw.enabled, true)
@@ -139,6 +146,8 @@ export function normalizeConfig(raw: unknown): Config {
 
   const guardEnabled = bool(guardRaw.enabled, true)
   const guardMode = guardEnabled ? oneOf<GuardMode>(guardRaw.mode, ["ask", "deny", "off"], "ask") : "off"
+  const requestedReaVersion = str(reaRaw.version)
+  const reaVersion = requestedReaVersion && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(requestedReaVersion) ? requestedReaVersion : "7.2.0"
 
   return {
     advisor: {
@@ -166,6 +175,10 @@ export function normalizeConfig(raw: unknown): Config {
     },
     policy: {
       inject: bool(policyRaw.inject, true),
+    },
+    rea: {
+      enabled: bool(reaRaw.enabled, true),
+      version: reaVersion,
     },
     models: {
       ...modelMap(root.models),

@@ -14,6 +14,7 @@ import {
   type AgentAccess,
 } from "./prompts.js"
 import { clampText, redactSecrets } from "./redact.js"
+import { formatReaStatus, getReaStatus, setupRea } from "./rea.js"
 import {
   formatJson,
   formatMarkdown,
@@ -78,6 +79,9 @@ function permissionsFor(access: AgentAccess, key: string): unknown[] {
   ]
   if (key === "advisor") {
     rules.push({ action: "security_advisor", resource: "*", effect: "deny" })
+  }
+  if (access === "reverse-engineer") {
+    rules.push({ action: "rea_*", resource: "*", effect: "allow" })
   }
   return rules
 }
@@ -257,7 +261,7 @@ export default Plugin.define({
           agent.system = spec.system
           agent.permissions = permissionsFor(spec.access, spec.key) as typeof agent.permissions
           agent.color = spec.key === "advisor" ? "#e11d48" : "#0ea5e9"
-          if (spec.key === "advisor" && !config.advisor.enabled) {
+          if ((spec.key === "advisor" && !config.advisor.enabled) || (spec.key === "reverse_engineer" && !config.rea.enabled)) {
             agent.hidden = true
           }
           if (model) {
@@ -285,6 +289,7 @@ export default Plugin.define({
     await ctx.command.transform((editor) => {
       for (const command of COMMANDS) {
         if (command.name === "security-advisor" && !config.advisor.enabled) continue
+        if (command.name === "security-re" && !config.rea.enabled) continue
         editor.add({
           name: command.name,
           description: command.description,
@@ -348,6 +353,29 @@ export default Plugin.define({
             }
             return { content: `[security advisor | kind: ${kind} | failed]\n\n${response.text}` }
           },
+        })
+      }
+
+      if (config.rea.enabled) {
+        editor.add({
+          name: "rea_status",
+          description:
+            "Check whether the optional REA reverse-engineering backend is installed and registered with OpenCode. Does not download REA or analysis providers.",
+          input: { type: "object", additionalProperties: false },
+          options: { namespace: "security", codemode: true },
+          execute: async (_rawInput, context) => {
+            const status = await getReaStatus(ctx, config.rea, undefined, context.signal)
+            return { content: formatReaStatus(status) }
+          },
+        })
+
+        editor.add({
+          name: "rea_setup",
+          description:
+            "Install/register the pinned REA reverse-engineering backend for OpenCode after permission approval. Existing registrations are reused; optional analysis providers are not installed.",
+          input: { type: "object", additionalProperties: false },
+          options: { namespace: "security", codemode: true },
+          execute: async (_rawInput, context) => setupRea(ctx, config.rea, context),
         })
       }
 

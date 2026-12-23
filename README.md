@@ -2,9 +2,9 @@
 
 A security workbench plugin for [OpenCode](https://opencode.ai) V2. It is not a read-only research assistant: it ships full-access security agents that can review code, model threats, run authorized active tests, write proof-of-concept exploits and regression tests, implement fixes and verify them — plus a configurable fresh-context advisor whose model is chosen by you (local open-source LLMs, OpenRouter, Anthropic, or a different model per task kind).
 
-It also adds a deterministic scanner, guardrails for dangerous shell commands and sensitive file reads, four security skills, and nine slash commands.
+It also adds a deterministic scanner, guardrails for dangerous shell commands and sensitive file reads, five security skills, ten slash commands, and an optional REA-backed reverse-engineering specialist.
 
-> Status: early `0.1.0`. The plugin API targets OpenCode `2.6.x`.
+> Status: early `0.2.0`. The plugin API targets OpenCode `2.6.x`.
 
 ## Install
 
@@ -44,8 +44,9 @@ An empty `options` object gives the defaults: the advisor subagent inherits the 
 | `security-threat-modeler` | subagent | read-only | Assets, actors, trust boundaries, data flows, STRIDE/LINDDUN threats, abuse cases and prioritized mitigations. |
 | `security-pentester` | subagent | full tools | Authorized active testing: recon, web/API/network testing, safe exploitation, PoC scripts, evidence and cleanup. Scope discipline is built into the prompt. |
 | `security-fixer` | subagent | full tools | Applies minimal root-cause fixes with regression tests that fail before and pass after, then re-runs the scanner. |
+| `security-reverse-engineer` | subagent | read-only + REA tools | Uses REA to inspect authorized binaries, applications, archives, Android, .NET, firmware and runtime recordings with retained Evidence and explicit coverage limits. |
 
-Only the reviewer, threat modeler and (by default) advisor are read-only. The security engineer, pentester and fixer can actively test, write PoCs and change code.
+Only the reviewer, threat modeler and (by default) advisor are read-only. The security engineer, pentester and fixer can actively test, write PoCs and change code. The reverse engineer uses REA observations rather than editing project files.
 
 ### Tools
 
@@ -55,10 +56,12 @@ Only the reviewer, threat modeler and (by default) advisor are read-only. The se
 | `security_scan` | Deterministic local scan for secrets, injection/unsafe-code patterns, TLS/deserialization/crypto mistakes, Docker/Kubernetes/Terraform/GitHub Actions misconfigurations and dependency manifests. Optional configured external scanner commands. Parameters: `path`, `max_findings`, `run_external`. |
 | `security_report` | Builds a report from the latest scan or a fresh one in `markdown`, `json` or SARIF 2.1.0; optionally writes it to a file inside the workspace (`output`). |
 | `security_status` | Shows agents, advisor model routing, guard mode, scanner limits, last scan counters and advisor consult counters. |
+| `security_rea_status` | Checks REA MCP registration, CLI availability and Node compatibility without downloading anything. |
+| `security_rea_setup` | Installs/registers the pinned REA backend for OpenCode after a permission prompt. Reuses healthy registrations and can re-enable disabled ones. |
 
 ### Commands
 
-`/security`, `/security-review`, `/security-threat-model`, `/security-pentest`, `/security-scan`, `/security-fix`, `/security-advisor`, `/security-report`, `/security-status`.
+`/security`, `/security-review`, `/security-threat-model`, `/security-pentest`, `/security-re`, `/security-scan`, `/security-fix`, `/security-advisor`, `/security-report`, `/security-status`.
 
 Arguments follow the command, e.g. `/security-review src/auth/` or `/security-advisor Is this JWT validation bypassable?`.
 
@@ -68,6 +71,7 @@ Arguments follow the command, e.g. `/security-review src/auth/` or `/security-ad
 - `threat-modeling` — STRIDE/LINDDUN, abuse cases, prioritization, mitigations.
 - `pentest-playbook` — authorization, recon, test matrix, safe exploitation, evidence, cleanup.
 - `security-fix-verification` — root cause, regression test first, minimal patch, re-scan.
+- `reverse-engineering` — REA Evidence, static-first inspection, runtime authorization, coverage limits and isolated observations.
 
 ### Guardrails
 
@@ -99,7 +103,8 @@ All options are optional. Put them under the plugin's `options` object.
             "threat_model": "openrouter/deepseek/deepseek-r1",
             "exploit": "openrouter/anthropic/claude-sonnet-5-5",
             "triage": "ollama/qwen3-coder",
-            "fix": "lmstudio/qwen2.5-coder-32b"
+            "fix": "lmstudio/qwen2.5-coder-32b",
+            "reverse_engineer": "openrouter/anthropic/claude-sonnet-5-5"
           },
           "fallbacks": ["openrouter/deepseek/deepseek-chat", "ollama/llama3.3"],
           "redactSecrets": true,
@@ -111,7 +116,8 @@ All options are optional. Put them under the plugin's `options` object.
           "reviewer": "ollama/qwen3-coder#high",
           "pentester": "openrouter/anthropic/claude-sonnet-5-5",
           "fixer": "anthropic/claude-sonnet-5-5",
-          "threat_modeler": "openrouter/deepseek/deepseek-r1"
+          "threat_modeler": "openrouter/deepseek/deepseek-r1",
+          "reverse_engineer": "openrouter/anthropic/claude-sonnet-5-5"
         },
         "guard": {
           "enabled": true,
@@ -125,7 +131,11 @@ All options are optional. Put them under the plugin's `options` object.
           "maxFindings": 500,
           "external": ["semgrep --json --quiet .", "gitleaks detect --no-banner --redact"]
         },
-        "policy": { "inject": true }
+        "policy": { "inject": true },
+        "rea": {
+          "enabled": true,
+          "version": "7.2.0"
+        }
       },
     },
   ],
@@ -142,7 +152,7 @@ The provider must be configured in OpenCode (provider config, `opencode auth`, o
 
 Different security tasks need different models. The advisor tool chooses a model chain for the requested `kind`:
 
-1. `advisor.models.<kind>` (for `general`, `review`, `threat_model`, `exploit`, `triage`, `fix`)
+1. `advisor.models.<kind>` (for `general`, `review`, `threat_model`, `exploit`, `triage`, `fix`, `reverse_engineer`)
 2. `advisor.models.general` (when a more specific kind is not set)
 3. `advisor.model`
 4. each entry in `advisor.fallbacks` in order
@@ -160,6 +170,14 @@ Why per-kind routing helps with open-source models: a small local coder model ma
 - `advisor.mode: "required"`: the policy injected into security agents says the advisor is required for high-impact findings and fixes. (This is a strong instruction, not a hard harness gate.)
 - `advisor.mode: "off"` (or `advisor.enabled: false`): the `security_advisor` tool and `/security-advisor` command are not registered, and the advisor agent is hidden.
 - `advisor.role: "read-only"` (default) keeps the advisor subagent unable to edit or run shell commands. Set `"full"` if you want the advisor to also be able to test or patch.
+
+### Optional REA reverse engineering
+
+`security-reverse-engineer` and `/security-re` use [REA](https://github.com/morluto/rea) for native binaries, JavaScript/Electron applications, Android, .NET, JVM, firmware, archives, websites and recorded runtime/network activity. REA supplies retained Evidence, pagination, comparisons and optional Ghidra/Hopper/IDA/Kuna/Frida providers; this plugin keeps scope, orchestration, finding verification and reporting.
+
+REA is lazy and optional. Loading this plugin does not download it. `security_rea_status` checks the existing MCP registration, CLI and Node compatibility. If setup is needed, `security_rea_setup` requests permission and runs REA's official OpenCode setup with the pinned `rea-agents@7.2.0` package. Existing healthy registrations are reused, disabled registrations can be re-enabled, and optional analysis providers are never installed automatically.
+
+REA requires Node `22.23.4+`, `24.22.1+`, or `26.12.1+` (Node 23 and 25 are unsupported). Set `rea.enabled: false` to hide the specialist and its tools/commands. Set `rea.version` to an exact newer package version when upgrading. Runtime capture, debugging and Frida still require explicit target authorization.
 
 ### Scanner options
 
@@ -183,6 +201,7 @@ src/
   prompts.ts    agent prompts, skills, commands, policy card
   scanner.ts    file walker, rules, manifests, external commands, formatters
   redact.ts     secret redaction and context clamping
+  rea.ts        optional REA readiness detection and permission-gated setup
   guard.ts      dangerous command and sensitive path detection
   tests/        unit and plugin integration tests
 ```

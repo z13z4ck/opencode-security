@@ -142,6 +142,7 @@ test("plugin registers security agents, skills, commands and tools", async () =>
       "security-threat-modeler",
       "security-pentester",
       "security-fixer",
+      "security-reverse-engineer",
     ]) {
       assert.ok(state.agents.has(id), `missing agent ${id}`)
     }
@@ -153,14 +154,28 @@ test("plugin registers security agents, skills, commands and tools", async () =>
     assert.equal(state.agents.get("security-reviewer").permissions.some((rule: any) => rule.action === "edit"), false)
     assert.equal(state.agents.get("security-reviewer").permissions[0].effect, "deny")
     assert.equal(state.agents.get("security-advisor").permissions.some((rule: any) => rule.action === "edit" && rule.effect === "allow"), false)
-    assert.equal(state.skills.length, 4)
-    assert.equal(state.commands.size, 9)
-    for (const name of ["security_advisor", "security_scan", "security_report", "security_status"]) {
+    assert.ok(state.agents.get("security-reverse-engineer").permissions.some((rule: any) => rule.action === "rea_*" && rule.effect === "allow"))
+    assert.equal(state.skills.length, 5)
+    assert.equal(state.commands.size, 10)
+    for (const name of ["security_advisor", "security_scan", "security_report", "security_status", "security_rea_status", "security_rea_setup"]) {
       assert.ok(state.tools.has(name), `missing tool ${name}`)
     }
     assert.ok(state.hooks.context)
     assert.ok(state.hooks.compaction)
     assert.ok(state.hooks["permission.evaluate"])
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("REA integration can be disabled", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "opencode-security-plugin-rea-off-"))
+  try {
+    const { state } = await load({ rea: { enabled: false } }, dir)
+    assert.equal(state.agents.get("security-reverse-engineer").hidden, true)
+    assert.equal(state.commands.has("security-re"), false)
+    assert.equal(state.tools.has("security_rea_status"), false)
+    assert.equal(state.tools.has("security_rea_setup"), false)
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
