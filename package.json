@@ -1,0 +1,54 @@
+{
+  "name": "opencode-security",
+  "version": "0.1.0",
+  "description": "Security workbench plugin for OpenCode: configurable model advisor, full offensive and defensive security agents, static scanner, guardrails, skills and commands.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Aziz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/z13z4ck/opencode-security.git"
+  },
+  "homepage": "https://github.com/z13z4ck/opencode-security#readme",
+  "bugs": {
+    "url": "https://github.com/z13z4ck/opencode-security/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "security",
+    "appsec",
+    "pentest",
+    "threat-modeling",
+    "sast",
+    "advisor"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run test"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
