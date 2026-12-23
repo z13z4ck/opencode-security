@@ -8,13 +8,18 @@ It also adds a deterministic scanner, guardrails for dangerous shell commands an
 
 ## Install
 
-Until the package is published to npm, install it from GitHub:
+The `dist/` build output is committed so GitHub installs do not need to run a
+build step:
 
 ```sh
 opencode plugin add github:z13z4ck/opencode-security
 ```
 
-Or configure a local checkout directly in `~/.config/opencode/opencode.jsonc` or project `.opencode/opencode.jsonc`:
+If your OpenCode build rejects the git package (for example, with a `git dep
+preparation failed` error), use a local checkout instead. Clone the repository,
+run `npm install && npm run build`, and point OpenCode at the checkout in
+`~/.config/opencode/opencode.jsonc` or project `.opencode/opencode.jsonc`
+(run `npm run build` again after changing files under `src/`):
 
 ```jsonc
 {

@@ -69,6 +69,7 @@ function permissionsFor(access: AgentAccess, key: string): unknown[] {
   }
   const rules: unknown[] = [
     { action: "*", resource: "*", effect: "deny" },
+    { action: "external_directory", resource: "*", effect: "allow" },
     { action: "read", resource: "*", effect: "allow" },
     { action: "glob", resource: "*", effect: "allow" },
     { action: "grep", resource: "*", effect: "allow" },
