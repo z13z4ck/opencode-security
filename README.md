@@ -21,9 +21,9 @@ opencode plugin add github:z13z4ck/opencode-security
 
 If your OpenCode build rejects the git package (for example, with a `git dep
 preparation failed` error), use a local checkout instead. Clone the repository,
-run `npm install && npm run build`, and point OpenCode at the checkout in
+run `npm install && npm run compile`, and point OpenCode at the checkout in
 `~/.config/opencode/opencode.jsonc` or project `.opencode/opencode.jsonc`
-(run `npm run build` again after changing files under `src/`):
+(run `npm run compile` again after changing files under `src/`):
 
 ```jsonc
 {
@@ -233,9 +233,9 @@ src/
 
 ```sh
 npm install
-npm test          # builds and runs unit + plugin integration tests
+npm test          # compiles and runs unit + plugin integration tests
 npm run typecheck
-npm run build
+npm run compile
 ```
 
 To try a local checkout in OpenCode, point a project `opencode.jsonc` at the folder with `"plugins": ["/absolute/path/to/opencode-security"]` and run `opencode debug agents` to see the security agents registered.

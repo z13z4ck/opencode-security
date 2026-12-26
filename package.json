@@ -38,9 +38,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "compile": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test dist/tests/*.test.js",
+    "test": "npm run compile && node --test dist/tests/*.test.js",
     "prepublishOnly": "npm run test"
   },
   "dependencies": {
