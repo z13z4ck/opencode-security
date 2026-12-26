@@ -8,7 +8,7 @@ A security workbench plugin for [OpenCode](https://opencode.ai) V2. It is not a 
 
 It also adds a deterministic scanner, guardrails for dangerous shell commands and sensitive file reads, five security skills, ten slash commands, and an optional REA-backed reverse-engineering specialist.
 
-> Status: early `0.2.0`. The plugin API targets OpenCode `2.6.x`.
+> Status: early `0.2.1`. The plugin API targets OpenCode `2.6.x`.
 
 ## Install
 
