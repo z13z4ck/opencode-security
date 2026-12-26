@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="opencode-security: security agents, fresh-context advisor, deterministic scanner, guardrails and optional REA reverse engineering for OpenCode" width="100%">
+</p>
+
 # opencode-security
 
 A security workbench plugin for [OpenCode](https://opencode.ai) V2. It is not a read-only research assistant: it ships full-access security agents that can review code, model threats, run authorized active tests, write proof-of-concept exploits and regression tests, implement fixes and verify them — plus a configurable fresh-context advisor whose model is chosen by you (local open-source LLMs, OpenRouter, Anthropic, or a different model per task kind).
